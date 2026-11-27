@@ -39,4 +39,5 @@ void sub_init(DWORD d);
 void sub_vt(void);   /* g_system の updateScreen を横取り（g_system ができてから） */
 /* 命令の選択式（menu.c） */
 int menu_agi_init(DWORD d);
+int menu_sci_init(DWORD d);
 void menu_seen(const char *t);

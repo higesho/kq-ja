@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 
 #define A_TESTSAID 0x556f0c
 #define A_GSYSTEM  0x1cbdf20
@@ -57,7 +58,7 @@ static Cmd *g_cmd;
 static int g_ncmd;
 
 /* K 行: この英文を一度見たら出す */
-#define MAXK 32
+#define MAXK 128
 static char *g_ktext[MAXK];
 static int g_known[MAXK], g_nk;
 
@@ -67,14 +68,51 @@ typedef struct { unsigned char rooms[32]; unsigned short group; char *def, *ja, 
 static RoomName g_rn[MAXR];
 static int g_nrn;
 
+/* SCI（KQ4）: 始めの問い（C 行）。今出ている問いの番号 */
+#define MAXC 96
+static char *g_cq_text[MAXC];
+static int g_cq_cmd[MAXC], g_ncq, g_cq_cur = -1;
+static int g_sci;                   /* SCI の作品なら 1（S 行: スクリプトが読み込まれていれば出す） */
+static int g_cq_script;             /* 問いを出すスクリプト */
+static int g_rswallow;              /* 右ボタンを放したのも飲み込む */
+static int g_direct;                /* 選択肢を一段目に出している（始めの問い。窓は画面の下に） */
+static int g_save_open;            /* 保存・読み込みの窓（文の窓が全部閉じたら 0） */
+static int sci_ready(void);
+static int edit_active(void);
+static int script_loaded(int nr);
+static void *g_s;
+static DWORD g_edit_t;
+static int g_nwin;
+
 static void known_path(char *path) { sprintf(path, "%s%s_known.txt", g_dir, g_target); }
+
+/* SCI の K 行は持ち物の語。大文字小文字を問わず、語として出てきたら覚える */
+static int has_word(const char *t, const char *w)
+{
+    int n = (int)strlen(w);
+    const char *p;
+    for (p = t; *p; p++) {
+        if (_strnicmp(p, w, n) == 0) {
+            int a = (p == t) || !isalpha((unsigned char)p[-1]);
+            int b = !isalpha((unsigned char)p[n]) || ((p[n] == 's' || p[n] == 'S') && !isalpha((unsigned char)p[n + 1]));
+            if (a && b) return 1;
+        }
+    }
+    return 0;
+}
 
 /* 画面に出る英文（訳す前）を見て、K 行の英文があれば覚える */
 void menu_seen(const char *t)
 {
     int i;
+    if (!t) return;
+    if (g_sci && (strstr(t, "description of this saved game") || strstr(t, "would like to restore") ||
+                  strstr(t, "can hold no more saved games")))
+        g_save_open = 1;
+    for (i = 0; i < g_ncq; i++)
+        if (strstr(t, g_cq_text[i])) { if (g_cq_cur != i) klog("menu: question %d", i); g_cq_cur = i; }
     for (i = 0; i < g_nk; i++) {
-        if (!g_known[i] && strstr(t, g_ktext[i])) {
+        if (!g_known[i] && (g_sci ? has_word(t, g_ktext[i]) : strstr(t, g_ktext[i]) != NULL)) {
             char path[MAX_PATH]; FILE *f;
             g_known[i] = 1;
             known_path(path);
@@ -97,6 +135,8 @@ static void load_table(void)
     char path[MAX_PATH], line[2048];
     FILE *f;
     int cap = 0;
+    static int loaded;
+    if (loaded++) return;          /* AGI と SCI の両方の初期化から呼ばれる */
     sprintf(path, "%s%s_cmd.txt", g_dir, g_target);
     f = fopen(path, "rb");
     if (!f) { klog("menu: no %s", path); return; }
@@ -131,7 +171,28 @@ static void load_table(void)
             g_nrn++;
             continue;
         }
-        if (line[0] != 'P' && line[0] != 'Q') continue;
+        if (line[0] == 'C' && line[1] == '\t' && g_ncq < MAXC) {
+            /* C<TAB>スクリプト<TAB>問いの英文<TAB>選択肢|…（SCI の始めの問い） */
+            char *t = strchr(line + 2, '\t'), *q;
+            if (!t) continue;
+            g_cq_script = atoi(line + 2);
+            t++;
+            q = strchr(t, '\t');
+            if (!q) continue;
+            *q++ = 0;
+            memset(&c, 0, sizeof c);
+            c.kind = 'Q'; c.n = 0;
+            c.verb = "\xC5\xFA\xA4\xA8\xA4\xEB";                       /* 答える */
+            c.obj = "\xC0\xE2\xCC\xC0\xBD\xF1\xA4\xCE\xB8\xEC";        /* 説明書の語 */
+            c.eng = dupn(q, (int)strlen(q));
+            c.need = -1;
+            g_cq_text[g_ncq] = dupn(t, (int)strlen(t));
+            if (g_ncmd == cap) { cap = cap ? cap * 2 : 256; g_cmd = (Cmd *)realloc(g_cmd, cap * sizeof(Cmd)); }
+            g_cq_cmd[g_ncq++] = g_ncmd;
+            g_cmd[g_ncmd++] = c;
+            continue;
+        }
+        if (line[0] != 'P' && line[0] != 'Q' && line[0] != 'S' && line[0] != 'T') continue;
         while (nc < 6) {
             col[nc++] = p;
             p = strchr(p, '\t');
@@ -140,7 +201,7 @@ static void load_table(void)
         }
         if (nc < 5) continue;
         memset(&c, 0, sizeof c);
-        c.kind = (unsigned char)line[0];
+        c.kind = line[0] == 'T' ? 'Q' : (unsigned char)line[0];   /* T: SCI の問い（語番号の欄はスクリプト） */
         p = col[1];
         while (*p && c.n < 8) {
             c.w[c.n++] = (unsigned short)strtoul(p, &p, 10);
@@ -204,7 +265,7 @@ done:
 }
 
 /* ---- 窓 ---- */
-#define MAXI 128
+#define MAXI 256
 typedef struct { const char *label; int cmd; int sub; } Item;   /* sub: 1 なら次の段がある */
 static Item g_lv[3][MAXI];
 static int g_ln[3], g_sel[3], g_top[3], g_stage;
@@ -302,7 +363,7 @@ static void layout(int st)
     g_rows[st] = g_ln[st] < maxrows ? g_ln[st] : maxrows;
     g_bw[st] = w + 24;
     g_bh[st] = (g_rows[st] + 1) * ROWH + 14;
-    if (st == 0) { g_bx[0] = 12; g_by[0] = 24; }
+    if (st == 0) { g_bx[0] = 12; g_by[0] = g_direct ? g_H - g_bh[0] - 16 : 24; }
     else {
         int prev = st - 1;
         g_bx[st] = g_bx[prev] + g_bw[prev] + 6;
@@ -393,7 +454,7 @@ static void put_back(void)
 }
 
 /* ---- 項目を作る ---- */
-static int g_active[MAXI * 4], g_nactive;
+static int g_active[4096], g_nactive;
 
 static int find_cmd(const Seen *s)
 {
@@ -405,12 +466,15 @@ static int find_cmd(const Seen *s)
 
 static int cmp_int(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }
 
+static void sci_collect(void);
+
 static void collect(void)
 {
     DWORD now = GetTickCount();
     unsigned room = g_vm ? *((unsigned char *)g_vm + OFF_VARS) : 0;
     int i, j;
     g_nactive = 0;
+    if (g_sci) { sci_collect(); return; }
     for (i = 0; i < RING; i++) {
         Seen *s = &g_ring[i];
         int c;
@@ -419,7 +483,7 @@ static void collect(void)
         if (c < 0) continue;
         if (g_cmd[c].need >= 0 && (g_cmd[c].need >= MAXK || !g_known[g_cmd[c].need])) continue;
         for (j = 0; j < g_nactive; j++) if (g_active[j] == c) break;
-        if (j == g_nactive && g_nactive < MAXI * 4) g_active[g_nactive++] = c;
+        if (j == g_nactive && g_nactive < 4096) g_active[g_nactive++] = c;
     }
     qsort(g_active, g_nactive, sizeof(int), cmp_int);
 }
@@ -573,6 +637,7 @@ static int choose(void)
 {
     int st = g_stage;
     Item *it = &g_lv[st][g_sel[st]];
+    if (st == 0 && g_direct) { queue_command(g_choices[g_sel[0]]); return 1; }
     if (st == 0) {
         if (!it->sub) { queue_command(eng_text(it->cmd)); return 1; }
         build_objs(it->label);
@@ -605,8 +670,18 @@ static void run_menu(void *em)
         return;
     }
     if (!grab_screen()) return;
-    build_verbs();
-    g_title[0] = "\xB2\xBF\xA4\xF2\xA4\xB9\xA4\xEB\xA1\xA9";   /* 何をする？ */
+    g_direct = g_nactive == 1 && g_cmd[g_active[0]].kind == 'Q' && g_cmd[g_active[0]].n == 0;
+    if (g_direct) {
+        /* 始めの問い: 選択肢をすぐ出す */
+        int i;
+        build_choices(g_active[0]);
+        for (i = 0; i < g_ln[2]; i++) g_lv[0][i] = g_lv[2][i];
+        g_ln[0] = g_ln[2];
+        g_title[0] = "\xC5\xFA\xA4\xA8\xA4\xCF\xA1\xA9";   /* 答えは？ */
+    } else {
+        build_verbs();
+        g_title[0] = "\xB2\xBF\xA4\xF2\xA4\xB9\xA4\xEB\xA1\xA9";   /* 何をする？ */
+    }
     g_stage = 0; g_sel[0] = g_top[0] = 0;
     layout(0);
     redraw();
@@ -666,7 +741,7 @@ static int __fastcall hk_poll(void *self, void *edx, void *ev)
         if (GetTickCount() - g_qlast >= 30) {
             DWORD now = GetTickCount();
             int c = g_q[g_qpos];
-            if (g_qcmd && now - g_qstart > 250 && now - g_last_said > 250) {
+            if (g_qcmd && !g_sci && now - g_qstart > 250 && now - g_last_said > 250) {
                 /* 打っている途中で文の窓などが出て、ゲームが命令を待たなくなった。残りは打たない
                    （打った分は g_typed に数えてあるので、次の命令の前に消す） */
                 klog("menu: typing stopped at %d/%d (typed %d)", g_qpos, g_qn, g_typed);
@@ -687,16 +762,25 @@ static int __fastcall hk_poll(void *self, void *edx, void *ev)
     if (EV_TYPE(ev) == E_KEYDOWN || EV_TYPE(ev) == E_RDOWN || EV_TYPE(ev) == E_LDOWN)
         klog("ev %d key %d ascii %d flags %d mouse %d,%d", EV_TYPE(ev), EV_KEY(ev), EV_ASCII(ev), EV_FLAGS(ev), EV_MX(ev), EV_MY(ev));
 #endif
-    if (g_ncmd && g_vm && ((EV_TYPE(ev) == E_KEYDOWN && EV_KEY(ev) == K_F12) || EV_TYPE(ev) == E_RDOWN)) {
-        g_em = self; g_want = 1;
+    if (g_ncmd && (g_vm || (g_sci && sci_ready())) && ((EV_TYPE(ev) == E_KEYDOWN && EV_KEY(ev) == K_F12) || EV_TYPE(ev) == E_RDOWN)) {
+        g_em = self; g_want = 1; g_rswallow = EV_TYPE(ev) == E_RDOWN;
         return 0;
     }
-    if (EV_TYPE(ev) == E_RUP && g_ncmd && g_vm) return 0;
+    if (EV_TYPE(ev) == E_RUP && g_rswallow) { g_rswallow = 0; return 0; }
     if (EV_TYPE(ev) == E_KEYDOWN) {
         int a = EV_ASCII(ev), k = EV_KEY(ev);
         /* ゲームが命令を待っている間（said を確かめ続けている間）だけ、打鍵を数え、空の Enter で窓を出す。
-           文の窓を閉じる Enter や保存の名前を打つ間は said が止まっているので、そのまま通す */
-        int playing = GetTickCount() - g_last_said < 400;
+           文の窓を閉じる Enter や保存の名前を打つ間は said が止まっているので、そのまま通す。
+           SCI は、文の窓が出ていない間か、入力の窓が開いている間 */
+        int playing = g_sci ? sci_ready() : GetTickCount() - g_last_said < 400;
+#ifdef KQJP_TEST
+        if (g_sci) klog("sci key %d: ready %d s %p win %d edit %d (%u ms) save %d typed %d", k, playing, g_s, g_nwin,
+                        edit_active(), GetTickCount() - g_edit_t, g_save_open, g_typed);
+#endif
+        if (g_sci && (k == K_RET || k == K_KPENTER || a == 13) && !(EV_FLAGS(ev) & 0x07) && playing && g_typed <= 0 && g_ncmd) {
+            g_em = self; g_want = 2;
+            return 0;
+        }
         if ((k == K_RET || k == K_KPENTER || a == 13) && !(EV_FLAGS(ev) & 0x07) && playing && g_typed <= 0 && g_ncmd && g_vm) {
             /* いったん預かる。この後もゲームが said を確かめ続ければ窓を出し、止まっていれば Enter を返す */
             g_em = self;
@@ -765,8 +849,15 @@ void menu_find_events(void)
     klog("menu: EventManager not found");
 }
 
+/* 起動の引数で AGI（kq1〜3）か SCI（kq4〜6）かを分ける。exe は同じなのでどちらの初期化も呼ばれる */
+static int sci_target(void)
+{
+    return (g_target[0] | 32) == 'k' && (g_target[1] | 32) == 'q' && g_target[2] >= '4' && g_target[2] <= '6';
+}
+
 int menu_agi_init(DWORD d)
 {
+    if (sci_target()) return 0;
     g_d = d;
     if (!bytes_match(A_TESTSAID + d, "55 89 e5 57 56 53 89 cf 83 ec 2c 8b 71 78")) {
         klog("menu: testSaid not found");
@@ -777,4 +868,162 @@ int menu_agi_init(DWORD d)
     o_said = (SaidFn)hook_install(A_TESTSAID + d, (void *)hk_said, 6);
     klog("menu: testSaid hooked");
     return o_said != NULL;
+}
+
+/* ---- SCI（KQ4）----
+   - 命令は「スクリプト番号<TAB>動詞<TAB>物<TAB>英語」。そのスクリプトが読み込まれている間だけ出す
+     （SegManager::getScriptSegment が 0 でない）
+   - 窓を出すのは、文の窓が一つも出ていない間か、入力の窓（EditControl）が開いている間
+     文の窓の数は kNewWindow / kDisposeWindow を横取りして数える
+   - カーネル関数は SciKernelMapEntry（0x20 バイト {名前, 関数, …}）の関数を差し替える。
+     エンジンが表を写す前（DllMain の中）に替えておく */
+#define A_GETSEG    0xc489d4      /* SegManager::getScriptSegment(int) */
+#define A_GETSCR    0xc496ca      /* SegManager::getScriptIfLoaded(SegmentId) */
+#define A_TEXTEDIT  0xc553ee      /* GfxControls16::kernelTexteditChange */
+#define KM_GETEV1   0x1654f40
+#define KM_GETEV2   0x1654f60
+#define KM_NEWWIN   0x16553e0     /* 0x20 おきに 4 つ */
+#define KM_DISPWIN  0x1654ba0
+#define KM_MENUSEL  0x1655320
+#define F_GETEV     0xc24c1c
+#define F_NEWWIN    0xc2be77
+#define F_DISPWIN   0xc2be28
+#define F_MENUSEL   0xc2ed7b
+
+typedef DWORD (__cdecl *KFn)(void *, int, DWORD *);
+typedef unsigned short (__fastcall *GetSegFn)(void *, void *, int);
+typedef unsigned char *(__fastcall *GetScrFn)(void *, void *, unsigned);   /* getScriptIfLoaded(SegmentId) */
+static KFn k_getev, k_newwin, k_dispwin, k_menusel;
+static unsigned short g_win[32];
+static int g_inmenusel;
+
+static int script_loaded(int nr)
+{
+    void *seg;
+    if (!g_s) return 0;
+    unsigned short id;
+    unsigned char *scr;
+    seg = *(void **)((char *)g_s + 4);
+    if (!seg) return 0;
+    id = ((GetSegFn)(A_GETSEG + g_d))(seg, NULL, nr);
+    if (!id) return 0;
+    /* 捨てた後も片付けまで表に残るので、Script の _markedAsDeleted（+0xFE）も見る */
+    scr = ((GetScrFn)(A_GETSCR + g_d))(seg, NULL, id);
+    return scr && !scr[0xFE];
+}
+
+static int edit_active(void) { return g_edit_t && GetTickCount() - g_edit_t < 300; }
+
+static int sci_ready(void)
+{
+    if (!g_s || g_inmenusel) return 0;
+    if (g_save_open) return 0;
+    return edit_active() || g_nwin == 0;
+}
+
+static void sci_collect(void)
+{
+    static signed char st[1024];
+    int i, room_cmds = 0;
+    memset(st, -1, sizeof st);
+    if (g_cq_cur >= 0 && !script_loaded(g_cq_script)) g_cq_cur = -1;
+    if (g_cq_cur >= 0 && edit_active()) {
+        /* 始めの問いの窓が出ている間は、答えだけ */
+        g_active[g_nactive++] = g_cq_cmd[g_cq_cur];
+        return;
+    }
+    for (i = 0; i < g_ncmd; i++) {
+        Cmd *c = &g_cmd[i];
+        int nr;
+        if (c->n != 1) continue;
+        nr = c->w[0];
+        if (nr >= 1024) continue;
+        if (c->need >= 0 && (c->need >= MAXK || !g_known[c->need])) continue;
+        if (st[nr] < 0) st[nr] = (signed char)script_loaded(nr);
+        if (!st[nr]) continue;
+        if (g_nactive < 4096) g_active[g_nactive++] = i;
+        if (nr) room_cmds++;
+    }
+    /* 部屋や地域の命令が一つもない（題字や幕間など、操作できない所）なら出さない */
+    if (!room_cmds) g_nactive = 0;
+    klog("menu: %d active (windows %d, edit %d)", g_nactive, g_nwin, edit_active());
+}
+
+static DWORD __cdecl hk_getev(void *s, int argc, DWORD *argv)
+{
+    g_s = s;
+    if (!g_poll_done) menu_find_events();
+    return k_getev(s, argc, argv);
+}
+
+/* GfxControls16::kernelTexteditChange(reg_t ctl, reg_t ev)。kEditControl は文の窓でも呼ばれるが、
+   これは入力欄（type 3）の時だけ */
+typedef void (__fastcall *TeFn)(void *, void *, DWORD, DWORD);
+static TeFn o_te;
+static void __fastcall hk_te(void *self, void *edx, DWORD ctl, DWORD ev)
+{
+    g_edit_t = GetTickCount();
+    if (!g_edit_t) g_edit_t = 1;
+    o_te(self, edx, ctl, ev);
+}
+
+/* reg_t は {u16 区画, u16 位置}。窓の番号は位置の方 */
+static DWORD __cdecl hk_newwin(void *s, int argc, DWORD *argv)
+{
+    DWORD r = k_newwin(s, argc, argv);
+    unsigned short id = (unsigned short)(r >> 16);
+    int i;
+    for (i = 0; i < g_nwin; i++) if (g_win[i] == id) return r;
+    if (g_nwin < 32) g_win[g_nwin++] = id;
+    return r;
+}
+
+static DWORD __cdecl hk_dispwin(void *s, int argc, DWORD *argv)
+{
+    unsigned short id = argc > 0 ? (unsigned short)(argv[0] >> 16) : 0;
+    int i;
+    for (i = 0; i < g_nwin; i++)
+        if (g_win[i] == id) { g_win[i] = g_win[--g_nwin]; break; }
+    if (!g_nwin) g_save_open = 0;
+    return k_dispwin(s, argc, argv);
+}
+
+static DWORD __cdecl hk_menusel(void *s, int argc, DWORD *argv)
+{
+    DWORD r;
+    g_inmenusel = 1;
+    r = k_menusel(s, argc, argv);
+    g_inmenusel = 0;
+    return r;
+}
+
+static int kpatch(DWORD entry, DWORD fn, void *hk, KFn *orig)
+{
+    DWORD *e = (DWORD *)(entry + g_d), old;
+    if (e[1] != fn + g_d) { klog("menu: kernel entry %x differs", entry); return 0; }
+    *orig = (KFn)e[1];
+    VirtualProtect(&e[1], 4, PAGE_READWRITE, &old);
+    e[1] = (DWORD)hk;
+    VirtualProtect(&e[1], 4, old, &old);
+    return 1;
+}
+
+int menu_sci_init(DWORD d)
+{
+    int i, ok;
+    if (!sci_target()) return 0;
+    g_d = d;
+    g_sci = 1;
+    load_table();
+    if (!g_ncmd) return 0;
+    ok = kpatch(KM_GETEV1, F_GETEV, (void *)hk_getev, &k_getev);
+    ok &= kpatch(KM_GETEV2, F_GETEV, (void *)hk_getev, &k_getev);
+    if (bytes_match(A_TEXTEDIT + d, "55 89 e5 57 56 53 8d 75 c8"))
+        o_te = (TeFn)hook_install(A_TEXTEDIT + d, (void *)hk_te, 6);
+    ok &= o_te != NULL;
+    for (i = 0; i < 4; i++) ok &= kpatch(KM_NEWWIN + i * 0x20, F_NEWWIN, (void *)hk_newwin, &k_newwin);
+    ok &= kpatch(KM_DISPWIN, F_DISPWIN, (void *)hk_dispwin, &k_dispwin);
+    ok &= kpatch(KM_MENUSEL, F_MENUSEL, (void *)hk_menusel, &k_menusel);
+    klog("menu: SCI kernel hooks %s", ok ? "ok" : "partly failed");
+    return ok;
 }

@@ -262,6 +262,7 @@ static short __fastcall hk_size(void *self, void *edx, void *rect, const char *t
 static void __fastcall hk_box(void *self, void *edx, const char *text, int split, int show, void *rect, int align, int font)
 {
     static char buf[2048];
+    menu_seen(text);
     o_box(self, edx, subst(text, buf, sizeof buf), split, show, rect, align, font);
 }
 
@@ -296,7 +297,9 @@ static const char *__cdecl split_subst(const char *s)
     static char bufs[4][1024];
     static int k;
     char *b = bufs[k++ & 3];
-    const char *r = subst(s, b, sizeof bufs[0]);
+    const char *r;
+    menu_seen(s);
+    r = subst(s, b, sizeof bufs[0]);
 #ifdef KQJP_TEST
     if (r == s && s && *s) {
         static char last[128];
@@ -441,6 +444,7 @@ int sci_init(const char *target)
     if (bytes_match(A_SPLIT + d, "55 89 e5 57 56 53 81 ec 8c 00 00 00 8b 75 08"))
         o_split = hook_install(A_SPLIT + d, (void *)hk_split, 5);
     sub_init(d);
+    if (menu_sci_init(d)) klog("menu: SCI ready");
     if (_stricmp(target, "kq6") == 0 && bytes_match(A_PROCSCRIPT + d, "55 89 e5 57 56 53 83 ec 7c 8b 45 08"))
         o_proc = (ProcFn)hook_install(A_PROCSCRIPT + d, (void *)hk_proc, 5);
     /* KQ6 CD: 設定の subtitles が無い（GOG の ini）と声だけになり訳が出ない。
