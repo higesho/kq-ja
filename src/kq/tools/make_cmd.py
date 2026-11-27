@@ -15,7 +15,7 @@ from agi_extract import readdir
 
 GDIR = {'kq1': 'Kings Quest', 'kq2': 'Kings Quest 2', 'kq3': 'Kings Quest 3'}
 ROOT = os.path.dirname(WORK)
-ROOT = os.path.dirname(ROOT)   # L:\Games\GOG\TocaRaceDriver3
+ROOT = os.path.dirname(ROOT)
 
 # 打つ英語に使いたい語（組の中にあればこれを使う）
 PREFER = ['look', 'get', 'open', 'close', 'talk', 'give', 'eat', 'drink', 'climb', 'read', 'push', 'pull',

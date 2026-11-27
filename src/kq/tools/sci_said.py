@@ -147,6 +147,14 @@ def said_calls(d, said_kernel=37):
     return out
 
 
+def spec_at(d, off):
+    """位置 off から said の型のバイト列（FF の手前まで、語の 2 バイトは飛ばす）"""
+    q = off
+    while q < len(d) and d[q] != 0xFF:
+        q += 1 if d[q] >= 0xF0 else 2
+    return d[off:q]
+
+
 def tree(d):
     """型の位置 → 子の型の位置の並び（'>' で終わる型の中で呼ばれる Said）と、一番上の型の位置"""
     calls = said_calls(d)
@@ -160,8 +168,7 @@ def tree(d):
             kids.setdefault(stack[-1][2], []).append(spec)
         else:
             top.append(spec)
-        sp = d[spec:spec + 64]
-        k = sp.find(b'\xff')
-        if end and k > 0 and sp[k - 1] == 0xF9:
+        sp = spec_at(d, spec)
+        if end and sp and sp[-1] == 0xF9:
             stack.append((pc, end, spec))
     return top, kids
