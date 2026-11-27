@@ -20,6 +20,7 @@ GOG.com で販売されている版を対象に、第1作から順に日本語�
 | キングズ・クエスト4（King's Quest IV: The Perils of Rosella） | 公開中 | [KingsQuest4_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq4-v1.1) |
 | キングズ・クエスト5（King's Quest V: Absence Makes the Heart Go Yonder） | 公開中 | [KingsQuest5_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq5-v1.0) |
 | キングズ・クエスト6（King's Quest VI: Heir Today, Gone Tomorrow） | 公開中 | [KingsQuest6_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq6-v1.0) |
+| キングズ・クエスト7（King's Quest VII: The Princeless Bride） | 公開中 | [KingsQuest7_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq7-v1.0) |
 
 入れ方と外し方は、サイトの各作品のページをご覧ください。
 どのMODも、ゲームのファイルを書き換えません。配布物には原作のプログラムやデータは入っていません。
