@@ -26,6 +26,7 @@ void klog(const char *fmt, ...);
 /* 各エンジン */
 int agi_init(void);
 int sci_init(const char *target);
+int sci32_init(DWORD d);
 extern char g_target[64];   /* 起動の引数の最後（kq1 など） */
 
 /* EUC の 2 バイト文字の先頭か */

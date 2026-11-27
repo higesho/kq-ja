@@ -417,6 +417,7 @@ int sci_init(const char *target)
 {
     DWORD d = (DWORD)GetModuleHandleA(NULL) - BASE;
     DWORD *vt = (DWORD *)(A_VTABLE + d);
+    if (_stricmp(target, "kq7") == 0) return sci32_init(d);   /* SCI32 は声の字幕だけ */
     if (vt[4] != A_ISDBL + d || vt[5] != A_CHARW + d || vt[6] != A_DRAW + d ||
         !bytes_match(A_SCRJP + d, "83 f8 0f 75 0e e8") ||
         !bytes_match(A_SIZE + d, "55 89 e5 57 56 53 89 ce 83 ec 7c") ||

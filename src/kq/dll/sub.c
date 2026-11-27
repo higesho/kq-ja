@@ -12,6 +12,7 @@
 #define A_GSYSTEM   0x1cbdf20     /* OSystem *g_system */
 #define A_STARTAUD  0xc70dc0      /* int AudioPlayer::startAudio(uint16 module, uint32 number) */
 #define A_AUDPOS    0xc7025c      /* int AudioPlayer::getAudioPosition() */
+#define VT_COPYRECT (0x68 / 4)
 #define VT_LOCK     (0x6c / 4)
 #define VT_UNLOCK   (0x70 / 4)
 #define VT_UPDATE   (0x78 / 4)
@@ -42,6 +43,12 @@ static int g_off = 1;                /* ini で字幕を切る時用（今は常
 static const unsigned char *g_shown;
 static int g_bx, g_by, g_bw, g_bh;   /* 出している箱 */
 
+/* SCI32（KQ7）: 箱の下の絵を写しておき、消す時に戻す。
+   ゲームが箱の所を描き直したら（copyRectToScreen）、写しもその絵に替える */
+int g_sub_sci32;
+int (*g_sub_alive)(void);            /* 声がまだ鳴っているか（なければ長さで判断） */
+static unsigned char g_bk[640 * 120];
+
 static int page_tick(const unsigned char *p, const unsigned char *end, const unsigned char **text, int *tlen)
 {
     int t = 0;
@@ -61,7 +68,7 @@ static const unsigned char *cur_page(int *tlen)
     int el, bl = 0, l;
     if (!g_cur) return NULL;
     el = (int)((GetTickCount() - g_t0) * 60 / 1000);
-    if (el > g_len + 20) { g_cur = NULL; return NULL; }
+    if (el > g_len + 20 || (g_sub_alive && el > 6 && !g_sub_alive())) { klog("sub: end at %d/%d", el, g_len); g_cur = NULL; return NULL; }
     while (p < end) {
         int t = page_tick(p, end, &txt, &l);
         if (t <= el) { best = txt; bl = l; }
@@ -109,10 +116,14 @@ static void draw_page(unsigned char *pix, int pitch, int W, int H, const unsigne
         p = q + 1;
     }
     for (i = 0; i < nl; i++) { int w = line_w(ls[i], ll[i]); if (w > maxw) maxw = w; }
-    g_bw = maxw + 16; if (g_bw > W) g_bw = W;
-    g_bh = nl * 18 + 8;
-    g_bx = (W - g_bw) / 2;
-    g_by = H - g_bh - 6;
+    if (!g_bw) {
+        g_bw = maxw + 16; if (g_bw > W) g_bw = W;
+        g_bh = nl * 18 + 8;
+        g_bx = (W - g_bw) / 2;
+        g_by = (g_sub_sci32 && H == 480) ? 326 - g_bh : H - g_bh - 6;   /* KQ7 は下の操作板の上 */
+        if (g_sub_sci32 && g_bw * g_bh <= (int)sizeof g_bk)
+            for (y = 0; y < g_bh; y++) memcpy(g_bk + y * g_bw, pix + (g_by + y) * pitch + g_bx, g_bw);
+    }
     for (y = 0; y < g_bh; y++) memset(pix + (g_by + y) * pitch + g_bx, COL_BG, g_bw);
     for (i = 0; i < nl; i++) {
         int x = (W - line_w(ls[i], ll[i])) / 2, k = 0;
@@ -133,6 +144,12 @@ static void restore_box(unsigned char *pix, int pitch, int W, int H)
     unsigned char *scr = g_scr, *disp;
     int dw, dh, y;
     if (!g_bw) return;
+    if (g_sub_sci32) {
+        if (g_bw * g_bh <= (int)sizeof g_bk)
+            for (y = 0; y < g_bh; y++) memcpy(pix + (g_by + y) * pitch + g_bx, g_bk + y * g_bw, g_bw);
+        g_bw = 0;
+        return;
+    }
     if (scr) {
         dw = *(unsigned short *)(scr + 0x14);
         dh = *(unsigned short *)(scr + 0x16);
@@ -265,6 +282,7 @@ static void __fastcall hk_update(void *self, void *edx)
 {
     int tl = 0;
     const unsigned char *pg = cur_page(&tl);
+    if (pg && tl == 0) pg = NULL;   /* 空の頁は字幕を消す */
     if (pg || g_shown) {
         DWORD *vt = *(DWORD **)self;
         unsigned char *surf = ((LockFn)vt[VT_LOCK])(self, NULL);
@@ -272,14 +290,50 @@ static void __fastcall hk_update(void *self, void *edx)
             int W = *(unsigned short *)(surf + 0), H = *(unsigned short *)(surf + 2);
             int pitch = *(unsigned short *)(surf + 4);
             unsigned char *pix = *(unsigned char **)(surf + 8);
-            if (g_shown && g_shown != pg) restore_box(pix, pitch, W, H);
-            if (pg && W >= 320 && H >= 200) draw_page(pix, pitch, W, H, pg, tl);
+            int bpp = surf[12];
+#ifdef KQJP_TEST
+            { static int lb = -1; if (bpp != lb) { lb = bpp; klog("sub: screen %dx%d bpp %d", W, H, bpp); } }
+#endif
+            if (bpp != 1) { g_bw = 0; pg = NULL; }   /* 動画の間（色の深い画面）は出さない */
+            else {
+                if (g_shown && g_shown != pg) restore_box(pix, pitch, W, H);
+                if (pg && W >= 320 && H >= 200) draw_page(pix, pitch, W, H, pg, tl);
+            }
             g_shown = pg;
             ((UnlockFn)vt[VT_UNLOCK])(self, NULL);
         }
     }
     o_update(self, edx);
 }
+
+/* OSystem::copyRectToScreen: 箱の所が描き直されたら写しを新しい絵に替える */
+typedef void (__fastcall *CopyFn)(void *, void *, const void *, int, int, int, int, int);
+static CopyFn o_copy;
+static void __fastcall hk_copy(void *self, void *edx, const void *buf, int pitch, int x, int y, int w, int h)
+{
+    o_copy(self, edx, buf, pitch, x, y, w, h);
+    if (g_bw && g_bw * g_bh <= (int)sizeof g_bk) {
+        int x0 = x > g_bx ? x : g_bx, x1 = (x + w < g_bx + g_bw) ? x + w : g_bx + g_bw;
+        int y0 = y > g_by ? y : g_by, y1 = (y + h < g_by + g_bh) ? y + h : g_by + g_bh, yy;
+        if (x0 < x1 && y0 < y1)
+            for (yy = y0; yy < y1; yy++)
+                memcpy(g_bk + (yy - g_by) * g_bw + (x0 - g_bx), (const unsigned char *)buf + (yy - y) * pitch + (x0 - x), x1 - x0);
+    }
+}
+
+/* 字幕を始める（key は辞書の鍵、len は声の長さ tick） */
+int sub_begin(const char *key, int len)
+{
+    const DictEnt *e = dict_find((const unsigned char *)key, (int)strlen(key));
+    sub_vt();
+    if (!e || !g_off) return 0;
+    g_cur = e->ja; g_curlen = e->jalen;
+    g_t0 = GetTickCount();
+    g_len = len > 0 ? len : 600;
+    return 1;
+}
+
+void sub_end(void) { g_cur = NULL; }
 
 void sub_vt(void)
 {
@@ -290,6 +344,10 @@ void sub_vt(void)
     o_update = (UpdFn)vt[VT_UPDATE];
     VirtualProtect(&vt[VT_UPDATE], 4, PAGE_READWRITE, &old);
     vt[VT_UPDATE] = (DWORD)hk_update;
+    if (g_sub_sci32) {
+        o_copy = (CopyFn)vt[VT_COPYRECT];
+        vt[VT_COPYRECT] = (DWORD)hk_copy;
+    }
     VirtualProtect(&vt[VT_UPDATE], 4, old, &old);
     g_vt_done = 1;
     klog("sub: updateScreen hooked");
