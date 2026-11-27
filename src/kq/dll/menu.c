@@ -168,6 +168,11 @@ static void load_table(void)
 typedef struct { DWORD t; unsigned char room, n; unsigned short w[8]; } Seen;
 static Seen g_ring[RING];
 static int g_rpos;
+static DWORD g_last_said;    /* 最後に said を確かめた時刻（命令を待っている間は毎回まわる） */
+static DWORD g_enter_t;      /* 預かっている Enter の時刻（0 なら無し） */
+static char g_q[256];
+static int g_qn, g_qpos, g_qup;
+static DWORD g_qlast;
 
 static int __fastcall hk_said(void *self, void *edx, unsigned nwords, const unsigned short *cc)
 {
@@ -190,6 +195,8 @@ static int __fastcall hk_said(void *self, void *edx, unsigned nwords, const unsi
     s->t = GetTickCount(); s->room = (unsigned char)room; s->n = n;
     memcpy(s->w, cc, n * 2);
 done:
+    g_last_said = GetTickCount();
+    if (g_enter_t && g_last_said - g_enter_t > 20) { g_enter_t = 0; g_want = 1; }   /* 預かった Enter の後も命令を待っている */
     return o_said(self, edx, nwords, cc);
 }
 
@@ -517,10 +524,7 @@ static void build_choices(int ci)
     g_ln[2] = g_nchoice = n;
 }
 
-/* ---- 打鍵の送り出し ---- */
-static char g_q[256];
-static int g_qn, g_qpos, g_qup;
-static DWORD g_qlast;
+/* ---- 打鍵の送り出し（g_q などは上で宣言） ---- */
 static int g_typed;      /* 入力欄に打ってある字数（だいたい） */
 
 static void queue_command(const char *eng)
@@ -645,6 +649,11 @@ static int __fastcall hk_poll(void *self, void *edx, void *ev)
 {
     int r;
     if (g_quit_pending) { memcpy(ev, g_quit_ev, 20); g_quit_pending = 0; return 1; }
+    if (g_enter_t && GetTickCount() - g_enter_t > 300) {
+        /* 預かった Enter の後に said が来なかった（文の窓などで止まっている）ので、Enter をゲームへ返す */
+        g_enter_t = 0;
+        g_q[0] = 13; g_qn = 1; g_qpos = 0; g_qup = 0; g_qlast = 0;
+    }
     if (g_qpos < g_qn) {
         if (g_qup) { make_key(ev, E_KEYUP, g_q[g_qpos]); g_qup = 0; g_qpos++; g_qlast = GetTickCount(); return 1; }
         if (GetTickCount() - g_qlast >= 30) { make_key(ev, E_KEYDOWN, g_q[g_qpos]); g_qup = 1; return 1; }
@@ -661,11 +670,23 @@ static int __fastcall hk_poll(void *self, void *edx, void *ev)
     }
     if (EV_TYPE(ev) == E_RUP && g_ncmd && g_vm) return 0;
     if (EV_TYPE(ev) == E_KEYDOWN) {
-        int a = EV_ASCII(ev);
-        if (a >= 32 && a < 127) g_typed++;
-        else if (a == 8) { if (g_typed > 0) g_typed--; }
-        else if (a == 13 || a == 27) g_typed = 0;
-        if (EV_KEY(ev) == K_F3) g_typed = 40;
+        int a = EV_ASCII(ev), k = EV_KEY(ev);
+        /* ゲームが命令を待っている間（said を確かめ続けている間）だけ、打鍵を数え、空の Enter で窓を出す。
+           文の窓を閉じる Enter や保存の名前を打つ間は said が止まっているので、そのまま通す */
+        int playing = GetTickCount() - g_last_said < 400;
+        if ((k == K_RET || k == K_KPENTER || a == 13) && !(EV_FLAGS(ev) & 0x07) && playing && g_typed <= 0 && g_ncmd && g_vm) {
+            /* いったん預かる。この後もゲームが said を確かめ続ければ窓を出し、止まっていれば Enter を返す */
+            g_em = self;
+            g_enter_t = GetTickCount();
+            if (!g_enter_t) g_enter_t = 1;
+            return 0;
+        }
+        if (playing) {
+            if (a >= 32 && a < 127) g_typed++;
+            else if (a == 8) { if (g_typed > 0) g_typed--; }
+        }
+        if (a == 13 || a == 27) g_typed = 0;
+        if (k == K_F3) g_typed = 40;
     }
     return r;
 }
