@@ -20,7 +20,7 @@ GOG 版キングズ・クエスト（ScummVM 2.0.0 同梱）を日本語にす�
 - `check_ja.py`・`normalize_ja.py` … 訳の検査と表記の統一
 - `build_dat.py <作品>` … 訳の表 `<作品>.dat` を作る
 - `mkfont.py <BDF> <出力>` … 東雲フォントの BDF から 16 ドットの字形表 `font16.bin` を作る
-- `agi_said.py`・`make_cmd.py <en|build> <作品>` … 命令を選ぶ窓の一覧（`<作品>_cmd.txt`）を作る
+- `agi_said.py`・`sci_said.py`・`make_cmd.py <en|build> <作品>` … 命令を選ぶ窓の一覧（`<作品>_cmd.txt`）を作る（`sci_said.py` は SCI0 の said の型とその入れ子を読む）
 - `make_dist.py <作品>` … 配布用の zip をまとめる
 
 必要なもの: Python 3、Visual Studio（C コンパイラ）、GOG 版のゲームのファイル、訳の表、東雲フォント。ゲームのファイルと訳の表はここには入っていないので各自用意してください。

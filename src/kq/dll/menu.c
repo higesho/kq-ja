@@ -41,6 +41,7 @@ static PollFn o_poll;
 static VoidFn o_upd;
 static void *g_em;
 static int g_want;
+static int g_want_src;     /* 1: 右クリック・F12 2: 空の Enter */
 static DWORD g_d;
 static void *g_vm;
 static int g_poll_done;
@@ -173,6 +174,8 @@ static DWORD g_enter_t;      /* 預かっている Enter の時刻（0 なら無
 static char g_q[256];
 static int g_qn, g_qpos, g_qup;
 static DWORD g_qlast;
+static DWORD g_qstart;     /* 命令を打ち始めた時刻 */
+static int g_qcmd;         /* 打っているのが窓で選んだ命令なら 1 */
 
 static int __fastcall hk_said(void *self, void *edx, unsigned nwords, const unsigned short *cc)
 {
@@ -196,7 +199,7 @@ static int __fastcall hk_said(void *self, void *edx, unsigned nwords, const unsi
     memcpy(s->w, cc, n * 2);
 done:
     g_last_said = GetTickCount();
-    if (g_enter_t && g_last_said - g_enter_t > 20) { g_enter_t = 0; g_want = 1; }   /* 預かった Enter の後も命令を待っている */
+    if (g_enter_t && g_last_said - g_enter_t > 20) { g_enter_t = 0; g_want = 2; }   /* 預かった Enter の後も命令を待っている */
     return o_said(self, edx, nwords, cc);
 }
 
@@ -535,7 +538,7 @@ static void queue_command(const char *eng)
     for (i = 0; eng[i] && n < 250; i++) g_q[n++] = eng[i];
     g_q[n++] = 13;
     g_qn = n; g_qpos = 0; g_qup = 0;
-    g_typed = 0;
+    g_qstart = GetTickCount(); g_qcmd = 1;
     klog("menu: type \"%s\" (bs %d)", eng, bs);
 }
 
@@ -596,7 +599,11 @@ static void run_menu(void *em)
     char ev[64];
     int done = 0;
     collect();
-    if (!g_nactive) { klog("menu: nothing to choose (room %d)", g_vm ? *((unsigned char *)g_vm + OFF_VARS) : -1); return; }
+    if (!g_nactive) {
+        klog("menu: nothing to choose (room %d)", g_vm ? *((unsigned char *)g_vm + OFF_VARS) : -1);
+        if (g_want_src == 2) { g_q[0] = 13; g_qn = 1; g_qpos = 0; g_qup = 0; g_qlast = 0; g_qcmd = 0; }   /* 空の Enter はゲームへ返す */
+        return;
+    }
     if (!grab_screen()) return;
     build_verbs();
     g_title[0] = "\xB2\xBF\xA4\xF2\xA4\xB9\xA4\xEB\xA1\xA9";   /* 何をする？ */
@@ -652,11 +659,27 @@ static int __fastcall hk_poll(void *self, void *edx, void *ev)
     if (g_enter_t && GetTickCount() - g_enter_t > 300) {
         /* 預かった Enter の後に said が来なかった（文の窓などで止まっている）ので、Enter をゲームへ返す */
         g_enter_t = 0;
-        g_q[0] = 13; g_qn = 1; g_qpos = 0; g_qup = 0; g_qlast = 0;
+        g_q[0] = 13; g_qn = 1; g_qpos = 0; g_qup = 0; g_qlast = 0; g_qcmd = 0;
     }
     if (g_qpos < g_qn) {
         if (g_qup) { make_key(ev, E_KEYUP, g_q[g_qpos]); g_qup = 0; g_qpos++; g_qlast = GetTickCount(); return 1; }
-        if (GetTickCount() - g_qlast >= 30) { make_key(ev, E_KEYDOWN, g_q[g_qpos]); g_qup = 1; return 1; }
+        if (GetTickCount() - g_qlast >= 30) {
+            DWORD now = GetTickCount();
+            int c = g_q[g_qpos];
+            if (g_qcmd && now - g_qstart > 250 && now - g_last_said > 250) {
+                /* 打っている途中で文の窓などが出て、ゲームが命令を待たなくなった。残りは打たない
+                   （打った分は g_typed に数えてあるので、次の命令の前に消す） */
+                klog("menu: typing stopped at %d/%d (typed %d)", g_qpos, g_qn, g_typed);
+                g_qn = g_qpos;
+            } else {
+                if (g_qcmd) {
+                    if (c == 8) { if (g_typed > 0) g_typed--; }
+                    else if (c == 13) g_typed = 0;
+                    else g_typed++;
+                }
+                make_key(ev, E_KEYDOWN, c); g_qup = 1; return 1;
+            }
+        }
     }
     r = o_poll(self, edx, ev);
     if (!r) return r;
@@ -694,7 +717,7 @@ static int __fastcall hk_poll(void *self, void *edx, void *ev)
 /* 絵を描き終えた所（updateScreen の直前）で窓を開く */
 static void __fastcall hk_upd(void *self, void *edx)
 {
-    if (g_want && g_em) { g_want = 0; run_menu(g_em); }
+    if (g_want && g_em) { g_want_src = g_want; g_want = 0; run_menu(g_em); }
     o_upd(self, edx);
 }
 
