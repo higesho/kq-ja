@@ -17,7 +17,8 @@ GOG.com で販売されている版を対象に、第1作から順に日本語�
 | キングズ・クエスト（King's Quest: Quest for the Crown） | 公開中 | [KingsQuest1_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq1-v1.3) |
 | キングズ・クエスト2（King's Quest II: Romancing the Throne） | 公開中 | [KingsQuest2_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq2-v1.2) |
 | キングズ・クエスト3（King's Quest III: To Heir Is Human） | 公開中 | [KingsQuest3_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq3-v1.1) |
-| キングズ・クエスト4（King's Quest IV: The Perils of Rosella） | 公開中 | [KingsQuest4_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq4-v1.0) |
+| キングズ・クエスト4（King's Quest IV: The Perils of Rosella） | 公開中 | [KingsQuest4_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq4-v1.1) |
+| キングズ・クエスト5（King's Quest V: Absence Makes the Heart Go Yonder） | 公開中 | [KingsQuest5_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq5-v1.0) |
 
 入れ方と外し方は、サイトの各作品のページをご覧ください。
 どのMODも、ゲームのファイルを書き換えません。配布物には原作のプログラムやデータは入っていません。
