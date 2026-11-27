@@ -15,6 +15,7 @@ GOG.com で販売されている版を対象に、第1作から順に日本語�
 | 作品 | 状態 | ダウンロード |
 |---|---|---|
 | キングズ・クエスト（King's Quest: Quest for the Crown） | 公開中 | [KingsQuest1_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq1-v1.0) |
+| キングズ・クエスト2（King's Quest II: Romancing the Throne） | 公開中 | [KingsQuest2_JP.zip](https://github.com/higesho/kq-ja/releases/tag/kq2-v1.0) |
 
 入れ方と外し方は、サイトの各作品のページをご覧ください。
 どのMODも、ゲームのファイルを書き換えません。配布物には原作のプログラムやデータは入っていません。
