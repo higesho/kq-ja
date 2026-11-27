@@ -27,7 +27,7 @@ def ja_files(d):
     return [f for f in fs if not os.path.basename(f).startswith('fix')] + \
            [f for f in fs if os.path.basename(f).startswith('fix')]
 
-SJIS_GAMES = ('kq4', 'kq5', 'kq6')
+SJIS_GAMES = ('kq4', 'kq5', 'kq6', 'kq7')
 ENC = 'euc_jp'
 
 def HANKANA(b):
@@ -53,6 +53,8 @@ def load_pairs(game):
         for ln, p in read_tsv(f):
             if p[0] not in en:
                 print('unknown id', p[0], f, ln); continue
+            if any(ord(c) < 0x20 for c in p[1]):
+                sys.exit('制御文字が入っている: %s %s 行 %d' % (p[0], f, ln))
             ja[p[0]] = unesc(p[1])
             if os.path.basename(f) == 'menu.tsv' or p[0].startswith('O'):
                 PADDED.add(en[p[0]])
