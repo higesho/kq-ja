@@ -14,12 +14,20 @@ README = '日本語化MOD_はじめにお読みください.txt'
 def main(game):
     os.chdir(ROOT)
     out = os.path.join('dist', game)
-    files = [
+    if game == 'kq8':     # KQ8 は ScummVM でなく Mask.exe と同じ所に dsound.dll を置く
+        files = [
+            ('kq8dll/out/dsound.dll', 'dsound.dll'),
+            ('data/kq8/kq8.dat', 'KQJP/kq8.dat'),
+            ('data/kq8/kq8chars.bin', 'KQJP/kq8chars.bin'),
+        ]
+    else:
+        files = None
+    files = files or [
         ('dll/out/winmm.dll', 'scummvm/winmm.dll'),
         ('data/%s.dat' % game, 'scummvm/KQJP/%s.dat' % game),
         ('data/font16.bin', 'scummvm/KQJP/font16.bin'),
     ]
-    if os.path.exists('data/%s_cmd.txt' % game):    # 命令の選択式の表
+    if game != 'kq8' and os.path.exists('data/%s_cmd.txt' % game):    # 命令の選択式の表
         files.append(('data/%s_cmd.txt' % game, 'scummvm/KQJP/%s_cmd.txt' % game))
     if os.path.exists(out):
         shutil.rmtree(out)

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>キングズ・クエスト8 永遠の仮面 日本語化MOD — キングズ・クエスト シリーズ 日本語化プロジェクト</title>
+<meta name="description" content="GOG.com 版 キングズ・クエスト8（King's Quest: Mask of Eternity）を日本語で遊べるようにする、非公式のファンメイドMOD。台詞の字幕・持ち物の説明・メニュー・ヒントが日本語になります。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="キングズ・クエスト8 永遠の仮面 日本語化MOD">
+<meta property="og:description" content="GOG.com 版 キングズ・クエスト8（King's Quest: Mask of Eternity）を日本語で遊べるようにする、非公式のファンメイドMOD。台詞の字幕・持ち物の説明・メニュー・ヒントが日本語になります。">
+<meta property="og:url" content="https://higesho.github.io/kq-ja/kq8/">
+<meta property="og:image" content="https://higesho.github.io/kq-ja/kq8/img/field.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="jpn" id="jpn"><div class="jpn-band"><a class="jpn-home" href="https://higesho.github.io/ja/">日本語化プロジェクト</a></div></header>
+<script src="https://higesho.github.io/ja/nav.js?v=20261128b"></script>
+
+<main class="band">
+<section class="hero">
+<p class="sub">King's Quest: Mask of Eternity</p>
+<h1>キングズ・クエスト8 永遠の仮面 日本語化MOD</h1>
+<p class="tag">GOG.com 版の「King's Quest 8 - Mask of Eternity」を日本語で遊べるようにする、非公式のファンメイドMODです。
+人物の台詞の字幕、持ち物の説明、メニューと設定画面、ヒント、エンディングのクレジットを日本語にします。
+ゲームのフォルダにファイルを置くだけで日本語になり、外せば英語に戻ります。</p>
+<p><a class="dl" href="https://github.com/higesho/kq-ja/releases/tag/kq8-v1.0">ダウンロード（GitHub）</a></p>
+</section>
+
+<div class="text">
+<h2>どんなゲーム？</h2>
+<p>キングズ・クエスト8 永遠の仮面は、1998年にシエラ・スタジオが発表したシリーズ第8作です。シリーズで初めて立体の世界を自由に歩き回り、剣や斧、弓を手に怪物と戦います。</p>
+<p>秩序を守る「永遠の仮面」が、魔術師ルクレトの手で打ち砕かれました。かけらは国々に散り、ダベントリーの人々は石に変えられてしまいます。
+ただひとり難を逃れた若者コナーは、手にした仮面のかけらに導かれ、死の次元、ノームの国、沼、不毛の地、凍てつく果てを越えて、仮面を元に戻す旅に出ます。</p>
+<p>矢印キーで歩き、マウスで調べ、拾い、戦います。</p>
+</div>
+
+<h2>画面</h2>
+<div class="shots">
+  <figure><img src="img/title.png" alt="キングズ・クエスト8の日本語のメニュー画面" loading="lazy"><figcaption>タイトル</figcaption></figure>
+  <figure><img src="img/field.png" alt="ダベントリーで石にされたサラの前に立つコナーの台詞に日本語の字幕が出ている画面" loading="lazy"><figcaption>石にされたダベントリー</figcaption></figure>
+  <figure><img src="img/talk.png" alt="死の次元で骸骨の番兵がコナーを呼び止める台詞に日本語の字幕が出ている画面" loading="lazy"><figcaption>死の次元の番兵</figcaption></figure>
+  <figure><img src="img/monster.png" alt="死の次元の門の前でコナーが二体の骸骨と戦う画面" loading="lazy"><figcaption>骸骨との戦い</figcaption></figure>
+</div>
+
+<div class="text">
+<h2>入れ方</h2>
+<ol>
+<li>ダウンロードした <code>KingsQuest8_JP.zip</code> の中身を、ゲームのフォルダ（<code>Mask.exe</code> があるフォルダ）にそのまま展開します。</li>
+<li><code>Mask.exe</code> と同じ場所に、<code>dsound.dll</code> と <code>KQJP</code> フォルダが増えれば完了です。元からあるファイルを上書きすることはありません。</li>
+<li>いつもどおり GOG Galaxy やショートカットから起動します。</li>
+</ol>
+<p>ゲームのファイルは書き換えません。</p>
+
+<h2>外し方</h2>
+<ul>
+<li>ゲームのフォルダから <code>dsound.dll</code> と <code>KQJP</code> フォルダを消します。</li>
+<li>ゲームを Program Files の下に入れている場合は、<code>%LOCALAPPDATA%\KQ8JP</code> フォルダもできるので、これも消します。</li>
+</ul>
+<p>セーブデータは英語版と共通です。日本語版と英語版を行き来しても、続きから遊べます。</p>
+
+<h2>遊ぶときの注意</h2>
+<ul>
+<li>描画は 3Dfx の方式（ゲームに付いている nGlide）で動かします。GOG 版のはじめの設定は Direct3D ですが、今の Windows ではそのままだと起動しないため、このMODが 3Dfx に読み替えます。設定画面で描画の方式を変えないでください。</li>
+<li>字幕は、設定画面の「字幕」が入っているときに出ます（はじめから入っています）。</li>
+<li>CD がなくても動きます。</li>
+<li>ゲームのフォルダの場所が長いと、新しく始めたときの「ファイルをハードディスクにコピー中」のあとで落ちる不具合がありますが、このMODで直しています。</li>
+<li>タイトルの絵の文字など、絵として描かれた文字は英語のままです。クレジットの人名・会社名も英語のままです。セーブの名前は英字で入力します。</li>
+</ul>
+
+<h2>ご意見・誤訳の報告</h2>
+<p>誤訳や不自然な訳に気づいたら、<a href="https://github.com/higesho/kq-ja/issues">GitHub の Issues</a> で教えてください。</p>
+
+<h2>クレジット</h2>
+<ul>
+<li>日本語の表示に Windows の「ＭＳ ゴシック」を使っています。</li>
+<li>このMODの使用は自己責任でお願いします。</li>
+</ul>
+</div>
+</main>
+
+<footer class="foot"><div class="band">
+  <p>非公式のファン翻訳です。開発元・販売元とは関係ありません。</p>
+  <p>King's Quest は Activision Publishing, Inc. の商標です。ゲームの画像・文章の権利は原作の権利者にあります。</p>
+</div></footer>
+</body>
+</html>
