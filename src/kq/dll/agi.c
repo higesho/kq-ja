@@ -83,7 +83,9 @@ static int cells(const unsigned char *s, int len)
 static char *__fastcall hk_printf(void *self, void *edx, const char *t)
 {
     if (t && *t) {
-        const DictEnt *e = dict_find((const unsigned char *)t, (int)strlen(t));
+        const DictEnt *e;
+        menu_seen(t);
+        e = dict_find((const unsigned char *)t, (int)strlen(t));
         if (e) t = (const char *)e->ja;
     }
     return o_printf(self, edx, t);
@@ -238,7 +240,9 @@ static void __fastcall hk_disp(void *self, void *edx, const char *text, int dis)
     if (s && *s) {
         int len = (int)strlen(text);
         if (!has_euc(s) && len < 1000) {
-            const DictEnt *e = dict_find(s, len);
+            const DictEnt *e;
+            menu_seen(text);
+            e = dict_find(s, len);
             if (e) {
                 if (!strchr(text, '\n')) {
                     /* 英文と同じ桁数にそろえる（メニューや品物の並びを崩さない） */
@@ -318,5 +322,6 @@ int agi_init(void)
     o_wrap = (WrapFn)hook_install(A_WRAP + d, (void *)hk_wrap, 5);
     o_disp = (DispFn)hook_install(A_DISP + d, (void *)hk_disp, 5);
     o_finit = (FInitFn)hook_install(A_FINIT + d, (void *)hk_finit, 5);
+    menu_agi_init(d);
     return o_printf && o_wrap && o_disp && o_finit;
 }

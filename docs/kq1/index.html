@@ -34,8 +34,9 @@
 <h1>キングズ・クエスト 日本語化MOD</h1>
 <p class="tag">GOG.com 版の「King's Quest」（1987年の版）を日本語で遊べるようにする、非公式のファンメイドMODです。
 命令に対するゲームの返事、場面の説明、人物の台詞、上の帯の得点・音の表示、メニューを日本語にしています。
+英語の命令を打ち込む代わりに、日本語の一覧から命令を選んで遊ぶこともできます。
 ゲームのフォルダにファイルを置くだけで日本語になり、外せば英語に戻ります。</p>
-<p><a class="dl" href="https://github.com/higesho/kq-ja/releases/tag/kq1-v1.0">ダウンロード（GitHub）</a></p>
+<p><a class="dl" href="https://github.com/higesho/kq-ja/releases/tag/kq1-v1.1">ダウンロード（GitHub）</a></p>
 </section>
 
 <div class="text">
@@ -44,7 +45,8 @@
 <p>ダベントリー王国は、魔法の鏡・魔法の盾・魔法の宝箱という三つの宝を失い、すっかり衰えていました。
 年老いたエドワード王は、若い騎士サー・グラハムに宝を取り戻すよう命じ、成し遂げた者に王位を譲ると約束します。
 グラハムは森や湖、地下の洞窟や雲の上の国を巡り、魔女やドラゴン、巨人が待つ王国じゅうを旅します。</p>
-<p>グラハムは矢印キーで歩かせ、何をするかは英語の命令をキーボードで打ち込んで決めます（例: <code>look castle</code>、<code>open door</code>）。</p>
+<p>グラハムは矢印キーで歩かせ、何をするかは英語の命令をキーボードで打ち込んで決めます（例: <code>look castle</code>、<code>open door</code>）。
+このMODでは、英語を打つ代わりに日本語の一覧から命令を選ぶこともできます。</p>
 </div>
 
 <h2>画面</h2>
@@ -53,6 +55,8 @@
   <figure><img src="img/castle.png" alt="城の前で城を調べた返事が日本語で出る画面" loading="lazy"><figcaption>エドワード王の城</figcaption></figure>
   <figure><img src="img/dragon.png" alt="洞窟で火を吐くドラゴンを調べる画面" loading="lazy"><figcaption>ドラゴンの洞窟</figcaption></figure>
   <figure><img src="img/menu.png" alt="日本語のメニュー" loading="lazy"><figcaption>メニュー</figcaption></figure>
+  <figure><img src="img/command.png" alt="右クリックで出る命令の窓で「見る」から調べる物を選んでいる画面" loading="lazy"><figcaption>命令を選ぶ窓</figcaption></figure>
+  <figure><img src="img/gnome.png" alt="ノームの名前当てで答えの候補が並んでいる画面" loading="lazy"><figcaption>ノームの名前当て</figcaption></figure>
 </div>
 
 <div class="text">
@@ -70,11 +74,19 @@
 </ul>
 <p>セーブデータは英語版と共通です。日本語版と英語版を行き来しても、続きから遊べます。</p>
 
+<h2>命令の選び方</h2>
+<ul>
+<li>右クリックか <kbd>F12</kbd> キーで「何をする？」の窓が出ます。「見る」「取る」などを選ぶと、次に「何を？」の窓が出ます。</li>
+<li>上下の矢印キーと <kbd>Enter</kbd>、またはマウスのクリックで選びます。戻るときは左の矢印キーか右クリック、閉じるときは <kbd>Esc</kbd> キーです。</li>
+<li>選んだ命令は英語で入力欄に打ち込まれ、ゲームの返事が日本語で出ます。もちろん、今までどおり英語を打ち込んでも遊べます。</li>
+<li>一覧に出るのは、その場でゲームが受け付ける命令だけです。持っている物や、その場の様子によって変わります。</li>
+<li>魔法の言葉は、ゲームの中で一度その言葉を見た後で一覧に出ます。</li>
+<li>ノームの名前当ては、英語のアルファベットで考える謎です。窓では、いくつかの候補の中から答えを選びます。</li>
+</ul>
+
 <h2>遊ぶときの注意</h2>
 <ul>
-<li>命令は英語で打ち込みます。ゲームの返事が日本語で出ます。</li>
 <li>打ち込む必要がある魔法の言葉は、訳文の中に英字で添えてあります。</li>
-<li>ノームの名前当ては、英語のアルファベットで考える謎です。答えも英字で打ちます。</li>
 <li>タイトルのロゴやスタッフの名前、保存・読み込みの画面（ScummVM の画面）は英語のままです。セーブの名前は英字で入力します。</li>
 </ul>
 

@@ -10,6 +10,7 @@ GOG 版キングズ・クエスト（ScummVM 2.0.0 同梱）を日本語にす�
 - `agi.c` … AGI の作品（第1〜3作）の文・メニュー・状態行
 - `sci.c` … SCI の作品（第4作から）の文・メニュー・状態行
 - `sub.c` … 声だけで文字の出ない台詞の字幕
+- `menu.c` … 命令を日本語の一覧から選ぶ窓（第1〜3作）。ゲームがその場で確かめている命令を集めて並べる
 - `build.bat` … Visual Studio の C コンパイラで `out\winmm.dll` を作る（`build.bat test` は試験用）
 
 ## 道具（tools/）
@@ -19,6 +20,7 @@ GOG 版キングズ・クエスト（ScummVM 2.0.0 同梱）を日本語にす�
 - `check_ja.py`・`normalize_ja.py` … 訳の検査と表記の統一
 - `build_dat.py <作品>` … 訳の表 `<作品>.dat` を作る
 - `mkfont.py <BDF> <出力>` … 東雲フォントの BDF から 16 ドットの字形表 `font16.bin` を作る
+- `agi_said.py`・`make_cmd.py <en|build> <作品>` … 命令を選ぶ窓の一覧（`<作品>_cmd.txt`）を作る
 - `make_dist.py <作品>` … 配布用の zip をまとめる
 
 必要なもの: Python 3、Visual Studio（C コンパイラ）、GOG 版のゲームのファイル、訳の表、東雲フォント。ゲームのファイルと訳の表はここには入っていないので各自用意してください。

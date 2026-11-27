@@ -5,7 +5,7 @@ call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\v
 cd /d "%~dp0"
 set OUT=out
 set EXTRA=
-set SRC=main.c proxy.c dict.c agi.c sci.c sub.c
+set SRC=main.c proxy.c dict.c agi.c sci.c sub.c menu.c
 if "%1"=="test" set OUT=out_test
 if "%1"=="test" set EXTRA=/DKQJP_TEST
 if not exist %OUT% mkdir %OUT%

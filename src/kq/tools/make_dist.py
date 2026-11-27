@@ -19,6 +19,8 @@ def main(game):
         ('data/%s.dat' % game, 'scummvm/KQJP/%s.dat' % game),
         ('data/font16.bin', 'scummvm/KQJP/font16.bin'),
     ]
+    if os.path.exists('data/%s_cmd.txt' % game):    # 命令の選択式の表
+        files.append(('data/%s_cmd.txt' % game, 'scummvm/KQJP/%s_cmd.txt' % game))
     if os.path.exists(out):
         shutil.rmtree(out)
     for src, dst in files:

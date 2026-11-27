@@ -228,7 +228,7 @@ static void test_cmd(void)
             Sleep(150);
             if (setmod) setmod(0);
             klog("test %s", buf);
-        } else if (sscanf(buf, "click %d %d", &x, &y) == 2 || sscanf(buf, "move %d %d", &x, &y) == 2) {
+        } else if (sscanf(buf, "click %d %d", &x, &y) == 2 || sscanf(buf, "move %d %d", &x, &y) == 2 || sscanf(buf, "rclick %d %d", &x, &y) == 2) {
             unsigned char ev[64];
             SdlMot *m = (SdlMot *)ev;
             SdlBtn *b = (SdlBtn *)ev;
@@ -237,9 +237,9 @@ static void test_cmd(void)
             m->type = 0x400; m->win = w && winid ? winid(w) : 0; m->x = x; m->y = y;
             push(ev);
             Sleep(60);
-            if (buf[0] == 'c') {
+            if (buf[0] == 'c' || buf[0] == 'r') {
                 memset(ev, 0, sizeof ev);
-                b->type = 0x401; b->win = w && winid ? winid(w) : 0; b->button = 1; b->state = 1; b->clicks = 1; b->x = x; b->y = y;
+                b->type = 0x401; b->win = w && winid ? winid(w) : 0; b->button = buf[0] == 'r' ? 3 : 1; b->state = 1; b->clicks = 1; b->x = x; b->y = y;
                 push(ev);
                 Sleep(120);     /* 押してから離すまで間を置く（同じ回に読むと押した事にならない作りがある） */
                 b->type = 0x402; b->state = 0;
